@@ -72,8 +72,8 @@ function calc(o){
   else if(mins){const f=x.p[0][0]=="08:00"&&x.p[0][1]=="17:00"&&x.p.slice(1).every(q=>!q[0]&&!q[1]);
    fr=f?1.5*dl:mins/60*dl/6;if(!f&&mins==480)fw=1}})}
  const ta=o.adv+(M?0:o.days.reduce((s,x)=>s+(+x.ad||0),0));
- const base=Math.max(0,((M?o.mDays:6)-ab-o.cp-o.cu)*480),hd=wk-base;
- const ot=hd>0?hd/60*dl/6:0,ded=(hd<0?-hd/60*dl/8:0)+(+o.extra||0)/60*dl/8;
+ const base=Math.max(0,((M?o.mDays:6)-ab-o.cp-o.cu)*480),df=wk-o.extra-base;
+ const ot=df>0?df/60*dl/6:0,ded=df<0?-df/60*dl/8:0;
  const before=o.wage-ab*dl-o.cu*dl+ot-ded+fr,nt=before-ta,netR=Math.round(nt);
  return{dl,wk,ab,ot,ded,fr,fw,before,adv:ta,net:netR,cash:netR+o.gift+o.nadv,cu:o.cu*dl,base}}
 let S={cur:0,d:{}},krzRaw="",krzBad=false;
@@ -84,6 +84,13 @@ try{hRaw=localStorage.getItem("krz1h")||""}catch(e){hRaw=""}
 if(hRaw){try{const p=JSON.parse(hRaw);
  if(p&&typeof p=="object"&&!Array.isArray(p)){Object.keys(p).forEach(k=>{if(Array.isArray(p[k])){const l=p[k].filter(e=>e&&typeof e=="object"&&typeof e.w=="number"&&isFinite(e.w)&&e.w>=0&&(e.d===undefined||e.d===null||e.d===""||/^\d{4}-\d\d-\d\d$/.test(e.d))).map(e=>({d:e.d||"",w:e.w}));if(l.length)H[k]=l.sort((a,b)=>(a.d||"")<(b.d||"")?-1:1)}})}else hBad=true}catch(e){hBad=true}}
 const putH=()=>{if(hBad)return false;try{localStorage.setItem("krz1h",JSON.stringify(H));return true}catch(e){return false}};
+const LOG=[];let lRaw="",lBad=false;
+try{lRaw=localStorage.getItem("krz1log")||""}catch(e){lRaw=""}
+if(lRaw){try{const p=JSON.parse(lRaw);if(Array.isArray(p))p.forEach(e=>{if(e&&typeof e=="object"&&typeof e.why=="string")LOG.push(e)});else lBad=true}catch(e){lBad=true}}
+const putLog=()=>{if(lBad)return false;try{localStorage.setItem("krz1log",JSON.stringify(LOG));return true}catch(e){return false}};
+const keepBroken=(k,raw)=>{try{localStorage.setItem(k,raw);return localStorage.getItem(k)===raw}catch(e){return false}};
+const okRaiseDate=(t,d)=>{if(!/^\d{4}-\d\d-\d\d$/.test(d||""))return false;const x=new Date(d+"T00:00:00Z");if(isNaN(x.getTime()))return false;return t=="m"?x.getUTCDate()==1:x.getUTCDay()==6};
+const hType=n=>{if(S.d[n]&&S.d[n].type)return S.d[n].type;for(let i=0;i<WK.length;i++){const r=WK[i]&&WK[i].d&&WK[i].d[n];if(r&&r.type)return r.type}return "w"};
 const wOf=n=>{const i=W.findIndex(w=>w[0]==n);return i<0?0:W[i][1]};
 const wAt=(n,ws)=>{const l=H[n];if(!l||!l.length)return wOf(n);let w=null;
  for(const e of l){if(!e.d||!ws||e.d<=ws)w=e.w;else break}
@@ -102,7 +109,8 @@ function form(){const o=cur();let h=`<label>نوع القبض<select data-f="typ
 function res(){const o=cur(),r=calc(o),row=(a,b,c)=>`<div class="r${c?" b":""}"><span>${a}</span><span>${b}</span></div>`;
  let h=row("الأجر الساري",n2(o.wage))+row("ساعات الشغل الفعلية",hm(r.wk));
  const wnow=S.ws?wAt(W[S.cur][0],S.ws):0;
- if(S.ws&&Math.abs(o.wage-wnow)>0.001)h+=`<div class="w">أجر العامل من تاريخ ${S.ws} هو ${n2(wnow)}. <button class="s" data-fixw="1">استخدمه في الأسبوع ده</button></div>`;+row("أساس الفترة",hm(r.base))+row("أيام الغياب",r.ab+" يوم (خصم "+n2(r.ab*r.dl)+")");
+ h+=row("أساس الفترة",hm(r.base))+row("أيام الغياب",r.ab+" يوم (خصم "+n2(r.ab*r.dl)+")");
+ if(S.ws&&Math.abs(o.wage-wnow)>0.001)h+=`<div class="w">أجر العامل من تاريخ ${S.ws} هو ${n2(wnow)}. <button class="s" data-fixw="1">تغيير أجر الأسبوع ده</button></div><div id="fixw"></div>`;
  if(o.cu)h+=row("قفلة غير مدفوعة (خصم)",n2(r.cu));
  h+=row("الإضافي",n2(r.ot))+row("خصم الساعات",n2(r.ded))+row("شغل الجمعة",n2(r.fr))+row("قبل السلف",n2(r.before),1)+row("إجمالي السلف (مجموع الأيام + سلف تانية)",n2(r.adv))+advd(o)+row("صافي القبض",n2(r.net),1)+row("الهدية",n2(o.gift))+row("سلفة جديدة (تتسجل للفترة الجاية)",n2(o.nadv))+row("إجمالي الكاش اللي يتسلم",n2(r.cash),1);
  if(r.net<0)h+=`<div class="w">السلفة أكبر من المستحق. اسأل المالك هتتسوى إزاي، ومتسجلهاش كأنها اتقفلت.</div>`;
@@ -115,7 +123,21 @@ $("#form").addEventListener("input",e=>{const t=e.target,o=cur();
  else if(t.dataset.a&&t.dataset.d!=null){o.days[t.dataset.d].ad=Math.max(0,+t.value||0)}
  else if(t.dataset.d!=null){o.days[t.dataset.d].p[t.dataset.p][t.dataset.i]=t.value}
  res()});
-$("#res").addEventListener("click",e=>{const b=e.target.closest("button");if(!b||!b.dataset.fixw)return;cur().wage=wAt(W[S.cur][0],S.ws);form()});
+$("#res").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+ if(b.dataset.fixw){const box=$("#fixw");if(!box)return;
+  if(box.firstChild){box.textContent="";return}
+  const l=document.createElement("label");l.textContent="سبب تغيير أجر الأسبوع (لازم يتسجل)";
+  const i=document.createElement("input");i.type="text";i.id="fixwr";i.placeholder="مثال: اتسجل بأجر قديم بالغلط";l.append(i);
+  const q=document.createElement("div");q.className="q";
+  const ok=document.createElement("button");ok.textContent="تأكيد التغيير";
+  const no=document.createElement("button");no.className="s";no.textContent="إلغاء";
+  ok.onclick=()=>{const el=$("#fixwr");const why=(el&&el.value||"").trim();if(!why)return msg("اكتب سبب التغيير الأول.",1);
+   const o2=cur(),from=o2.wage,to=wAt(W[S.cur][0],S.ws);
+   o2.wage=to;LOG.push({at:new Date().toISOString(),name:W[S.cur][0],ws:S.ws||"",from:from,to:to,why:why});putLog();
+   form();msg("اتغيّر أجر الأسبوع من "+n2(from)+" لـ "+n2(to)+"، والسبب اتسجل.")};
+  no.onclick=()=>{box.textContent=""};
+  q.append(ok,no);box.append(l,q);return}
+});
 $("#form").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const x=cur().days[b.dataset.d],q=b.dataset.q;
  if(q=="p"){x.p.push(["",""]);return form()}
  x.a=0;x.p=[["",""],["",""]];
@@ -133,8 +155,30 @@ const TE=()=>{const nm="__t_raise",keep=H[nm],D1=[["08:00","17:00"],["",""]],D0=
  if(keep===undefined)delete H[nm];else H[nm]=keep;
  const ok=Math.abs(wOld-1000)<0.001&&Math.abs(wNew-1200)<0.001&&Math.abs(wCur-1200)<0.001&&Math.abs(rOld.before-1000)<0.001&&Math.abs(rNew.before-1200)<0.001;
  return{ok,text:"أجر قبل الزيادة "+n2(wOld)+" | من تاريخها "+n2(wNew)+" | الأسبوع القديم اتحسب "+n2(rOld.before)+" | الأسبوع الجديد اتحسب "+n2(rNew.before)}};
-$("#run").onclick=()=>{let ok=0;const e=TE();ok+=e.ok?1:0;$("#tests").innerHTML=TS.map(t=>{const r=calc(t[1]),g=Object.keys(t[2]).every(k=>Math.abs(r[k]-t[2][k])<0.001);ok+=g;
- return`<div class="tr ${g?"ok":"bad"}">${g?"✓":"✗"} ${t[0]}: قبل السلف ${n2(r.before)} | صافي ${r.net} | كاش ${r.cash}</div>`}).join("")+`<div class="tr ${e.ok?"ok":"bad"}">${e.ok?"✓":"✗"} هـ الزيادة: ${e.text}</div>`+`<div class="tr"><b>${ok} من ${TS.length+1} نجحوا</b></div>`};
+const TB=()=>{const out=[];
+ const rq=calc(Object.assign(mk(1500),{cp:3,cu:3}));
+ out.push({ok:hasData(Object.assign(mk(1500),{cp:3,cu:0}))&&Math.abs(rq.before-750)<0.001,name:"ل قفلة من غير حضور",text:"قبل السلف "+n2(rq.before)+" (المفروض 750) والسجل بيتحسب مش بيتشال"});
+ const r1=mk(1500);for(let i=0;i<6;i++)r1.days[i].p=[["08:00","17:00"],["",""]];
+ r1.days[0].p=[["08:00","16:00"],["",""]];r1.days[4].p=[["08:00","17:00"],["18:00","20:00"]];
+ const a1=calc(r1);
+ out.push({ok:Math.abs(a1.ot-(60/60*250/6))<0.001&&a1.ded===0,name:"م سهر مقابل تأخير",text:"ساعتين سهر ناقص ساعة تأخير = ساعة إضافي "+n2(a1.ot)+" (اليومية 250 ÷ 6)"});
+ const r2=mk(1500);for(let i=0;i<6;i++)r2.days[i].p=[["08:00","17:00"],["",""]];
+ r2.days[0].p=[["08:00","16:00"],["",""]];
+ const a2=calc(r2);
+ out.push({ok:Math.abs(a2.ded-(60/60*250/8))<0.001&&a2.ot===0,name:"ن تأخير لوحده",text:"ساعة تأخير = خصم "+n2(a2.ded)+" (اليومية 250 ÷ 8)"});
+ const r3=mk(1500);for(let i=0;i<6;i++)r3.days[i].p=[["08:00","17:00"],["",""]];
+ r3.days[4].p=[["08:00","17:00"],["18:00","20:00"]];r3.extra=60;
+ const a3=calc(r3);
+ out.push({ok:Math.abs(a3.ot-(60/60*250/6))<0.001&&a3.ded===0,name:"ص سهر مقابل دقايق خصم",text:"ساعتين سهر ناقص 60 دقيقة خصم = ساعة إضافي "+n2(a3.ot)});
+ const nab=mk(1500);for(let i=0;i<4;i++)nab.days[i].a=1;nab.cu=3;
+ const ng=calc(nab);
+ out.push({ok:ng.base===0&&ng.before<0,name:"ق الأساس السالب",text:"غياب 4 أيام + قفلة غير مدفوعة 3 → الأساس "+n2(ng.base)+"، قبل السلف "+n2(ng.before)+" (تحت الصفر والتطبيق بيحذّر)"});
+ out.push({ok:okRaiseDate("w","2026-12-05")&&!okRaiseDate("w","2026-12-06")&&okRaiseDate("m","2027-01-01")&&!okRaiseDate("m","2027-01-02"),name:"ر تاريخ الزيادة",text:"سبت للأسبوعي وأول الشهر للشهري بس، والباقي بيترفض"});
+ const B=bk(JSON.stringify({v:1,weeks:[{id:5,d:{"عامل قديم":mk(1000)}}]}));
+ out.push({ok:!!B&&B.workers.length==1&&B.workers[0][0]=="عامل قديم",name:"ت نسخة قديمة",text:B?("قايمة العمال اتطلعت من السجلات: "+JSON.stringify(B.workers)):"اترفضت"});
+ return out};
+$("#run").onclick=()=>{let ok=0;const e=TE();ok+=e.ok?1:0;const tb=TB();tb.forEach(t=>{ok+=t.ok?1:0});$("#tests").innerHTML=TS.map(t=>{const r=calc(t[1]),g=Object.keys(t[2]).every(k=>Math.abs(r[k]-t[2][k])<0.001);ok+=g;
+ return`<div class="tr ${g?"ok":"bad"}">${g?"✓":"✗"} ${t[0]}: قبل السلف ${n2(r.before)} | صافي ${r.net} | كاش ${r.cash}</div>`}).join("")+`<div class="tr ${e.ok?"ok":"bad"}">${e.ok?"✓":"✗"} هـ الزيادة: ${e.text}</div>`+tb.map(t=>`<div class="tr ${t.ok?"ok":"bad"}">${t.ok?"✓":"✗"} ${t.name}: ${t.text}</div>`).join("")+`<div class="tr"><b>${ok} من ${TS.length+1+tb.length} نجحوا</b></div>`};
 let WK=[],last="",armed="",wkRaw="",wkBad=false;
 const msg=(t,b)=>{const m=$("#msg");m.textContent=t;m.className=b?"w bad":"w"};
 try{wkRaw=localStorage.getItem("krz1w")||""}catch(e){wkRaw=""}
@@ -164,7 +208,7 @@ $("#sv").onclick=()=>{const s=snap();if(!Object.keys(s).length)return msg("مف�
 $("#nw").onclick=()=>{if(dirty()&&armed!="n"){armed="n";return msg("الأسبوع الحالي فيه بيانات ماتحفظتش. دوس «حفظ الأسبوع» الأول، أو دوس «أسبوع جديد» تاني لو متأكد إنك عايز تسيبها.",1)}
  armed="";S.d={};S.ws=nx(S.ws);$("#ws").value=S.ws;last="";save();form();msg("بدأنا أسبوع فاضي. الأسابيع المحفوظة زي ما هي.");scrollTo(0,0)};
 $("#bk").onclick=async()=>{try{const d=window.claude&&await window.claude.use("downloads");if(!d)return msg("التنزيل مش متاح هنا. افتح الصفحة من المتصفح (Chrome أو Safari) وجرب تاني.",1);
- await d.save({filename:"karizma-backup-"+new Date().toISOString().slice(0,10)+".json",data:JSON.stringify({v:1,current:snap(),weeks:WK,workers:W})});msg("النسخة نزلت على الموبايل. خليها عندك بس ومتبعتهاش لحد.")}catch(e){msg(e&&e.code=="declined"?"إنت رفضت التنزيل.":"التنزيل ماتمش ("+(e&&e.code||"خطأ")+").",1)}};
+ await d.save({filename:"karizma-backup-"+new Date().toISOString().slice(0,10)+".json",data:JSON.stringify({v:1,current:snap(),weeks:WK,workers:W,wages:H,log:LOG})});msg("النسخة نزلت على الموبايل. خليها عندك بس ومتبعتهاش لحد.")}catch(e){msg(e&&e.code=="declined"?"إنت رفضت التنزيل.":"التنزيل ماتمش ("+(e&&e.code||"خطأ")+").",1)}};
 $("#rs").onclick=()=>$("#fl").click();
 const isNum=v=>typeof v=="number"&&isFinite(v)&&v>=0;
 const isTime=v=>typeof v=="string"&&(!v||/^([01]\d|2[0-3]):[0-5]\d$/.test(v));
@@ -178,11 +222,32 @@ const okMap=d=>{if(!d||typeof d!="object"||Array.isArray(d))return false;
  return Object.keys(d).every(k=>k!="__proto__"&&k!="constructor"&&k!="prototype"&&!!k.trim()&&okRec(d[k]))};
 const fx=o=>{const n=Object.assign(mk(isNum(o.wage)?o.wage:0),o);if(!Array.isArray(n.days)||n.days.length!=7)n.days=mk(n.wage).days;return n};
 const fxMap=d=>{const r={};Object.keys(d).forEach(k=>{r[k]=fx(d[k])});return r};
+const bkMap=m=>{if(m===undefined||m===null)return undefined;if(!m||typeof m!="object"||Array.isArray(m))return null;
+ const r={};let bad=false;
+ Object.keys(m).forEach(k=>{const l=m[k];if(!Array.isArray(l)||!k.trim()){bad=true;return}
+  const ok=l.every(e=>e&&typeof e=="object"&&!Array.isArray(e)&&typeof e.w=="number"&&isFinite(e.w)&&e.w>=0&&(e.d===undefined||e.d===null||e.d===""||/^\d{4}-\d\d-\d\d$/.test(e.d)));
+  if(!ok){bad=true;return}
+  r[k]=l.map(e=>({d:e.d||"",w:e.w})).sort((a,b)=>(a.d||"")<(b.d||"")?-1:1)});
+ return bad?null:r};
+const bkLog=l=>{if(l===undefined||l===null)return undefined;if(!Array.isArray(l))return null;
+ const ok=l.every(e=>e&&typeof e=="object"&&!Array.isArray(e)&&typeof e.why=="string"&&typeof e.name=="string");
+ if(!ok)return null;
+ return l.map(e=>({at:typeof e.at=="string"?e.at:"",name:e.name,ws:typeof e.ws=="string"?e.ws:"",from:isNum(e.from)?e.from:0,to:isNum(e.to)?e.to:0,why:e.why}))};
 const bk=t=>{let j;try{j=JSON.parse(t)}catch(e){return null}
  if(!j||typeof j!="object"||Array.isArray(j)||j.v!==1)return null;
- if(!Array.isArray(j.workers)||!j.workers.length)return null;
- if(!j.workers.every(w=>Array.isArray(w)&&w.length>=2&&typeof w[0]=="string"&&!!w[0].trim()&&isNum(w[1])))return null;
- const nm=j.workers.map(w=>w[0].trim());if(new Set(nm).size!=nm.length)return null;
+ let WV=j.workers;
+ if(WV!==undefined&&WV!==null){
+  if(!Array.isArray(WV)||!WV.length)return null;
+  if(!WV.every(w=>Array.isArray(w)&&w.length>=2&&typeof w[0]=="string"&&!!w[0].trim()&&isNum(w[1])))return null;
+ }else{
+  const names=new Map();
+  const add=m=>{if(m&&typeof m=="object"&&!Array.isArray(m))Object.keys(m).forEach(k=>{if(!names.has(k))names.set(k,(m[k]&&isNum(m[k].wage))?m[k].wage:0)})};
+  if(j.current)add(j.current);
+  if(Array.isArray(j.weeks))j.weeks.forEach(w=>{if(w&&w.d)add(w.d)});
+  if(!names.size)return null;
+  WV=Array.from(names).map(e=>[e[0],e[1]]);
+ }
+ const nm=WV.map(w=>w[0].trim());if(new Set(nm).size!=nm.length)return null;
  const weeks=[];
  if(j.weeks!==undefined){if(!Array.isArray(j.weeks))return null;
   for(const w of j.weeks){if(!w||typeof w!="object"||Array.isArray(w)||!w.id||(typeof w.id!="number"&&typeof w.id!="string")||!okMap(w.d))return null;
@@ -190,20 +255,41 @@ const bk=t=>{let j;try{j=JSON.parse(t)}catch(e){return null}
    weeks.push({id:typeof w.id=="number"?w.id:(+w.id||Date.now()),label:typeof w.label=="string"?w.label:"",d:fxMap(w.d),ws:typeof w.ws=="string"?w.ws:""})}}
  let cu2=null;
  if(j.current!==undefined&&j.current!==null){if(!okMap(j.current))return null;if(Object.keys(j.current).length)cu2=fxMap(j.current)}
+ const bkW=bkMap(j.wages),bkL=bkLog(j.log);
+ if(bkW===null||bkL===null)return null;
  if(!weeks.length&&!cu2)return null;
  try{weeks.forEach(w=>Object.keys(w.d).forEach(k=>calc(w.d[k])));if(cu2)Object.keys(cu2).forEach(k=>calc(cu2[k]))}catch(e){return null}
- return{workers:j.workers.map(w=>[w[0].trim(),w[1]]),weeks,cur:cu2}};
+ return{workers:WV.map(w=>[w[0].trim(),w[1]]),weeks,cur:cu2,wages:bkW,log:bkL}};
 $("#fl").onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const B=bk(r.result);
  if(!B){msg("الملف ده مش نسخة سليمة من البرنامج، أو فيه بيانات ناقصة. مفيش حاجة اتغيرت عندك.",1);return}
  const wasBad=krzBad,wasBadW=wkBad;
- if(wasBad){try{localStorage.setItem("krz1_broken_"+Date.now(),krzRaw)}catch(x){};krzBad=false}
- if(wasBadW){try{localStorage.setItem("krz1w_broken_"+Date.now(),wkRaw)}catch(x){};wkBad=false}
- let n=0;setW(B.workers);wsel();
- B.weeks.forEach(w=>{if(!WK.some(x=>x.id==w.id)){WK.push({id:w.id,label:String(w.label||""),d:w.d,ws:/^\d{4}-\d\d-\d\d$/.test(w.ws)?w.ws:""});n++}});
- if(B.cur&&!WK.some(x=>JSON.stringify(x.d)==JSON.stringify(B.cur))){WK.push({id:Date.now(),label:"من النسخة: الأسبوع الشغّال",d:B.cur});n++}
- if(wasBad){S={cur:S.cur,d:B.cur?JSON.parse(JSON.stringify(B.cur)):{},ws:""};$("#ws").value="";save();form()}
- WK.sort((a,b)=>b.id-a.id);putW();wl();
- const bd=document.getElementById("badw");if(bd&&!(krzBad||wkBad))bd.remove();
+ if(wasBad&&!keepBroken("krz1_broken",krzRaw)){msg("مقدرتش أحفظ نسخة من البيانات القديمة، فمش هغيّر حاجة. نزّل البيانات الخام الأول.",1);return}
+ if(wasBadW&&!keepBroken("krz1w_broken",wkRaw)){msg("مقدرتش أحفظ نسخة من الأسابيع القديمة، فمش هغيّر حاجة.",1);return}
+ const keys=["krz1","krz1w","krz1l","krz1h","krz1log"],oldV={};
+ keys.forEach(k=>{try{oldV[k]=localStorage.getItem(k)}catch(x){oldV[k]=null}});
+ const oldW=W.slice(),oldWK=JSON.parse(JSON.stringify(WK)),oldS=JSON.parse(JSON.stringify(S)),oldH=JSON.parse(JSON.stringify(H)),oldL=LOG.slice();
+ let n=0;
+ try{
+  if(wasBad){krzBad=false;try{localStorage.setItem("krz1_broken_at",new Date().toISOString())}catch(x){}}
+  if(wasBadW){wkBad=false;try{localStorage.setItem("krz1w_broken_at",new Date().toISOString())}catch(x){}}
+  setW(B.workers);
+  B.weeks.forEach(w=>{if(!WK.some(x=>x.id==w.id)){WK.push({id:w.id,label:String(w.label||""),d:w.d,ws:/^\d{4}-\d\d-\d\d$/.test(w.ws)?w.ws:""});n++}});
+  if(B.cur&&!WK.some(x=>JSON.stringify(x.d)==JSON.stringify(B.cur))){WK.push({id:Date.now(),label:"من النسخة: الأسبوع الشغّال",d:B.cur});n++}
+  if(B.wages!==undefined){Object.keys(H).forEach(k=>delete H[k]);Object.assign(H,B.wages)}
+  if(B.log!==undefined){LOG.length=0;B.log.forEach(x=>LOG.push(x))}
+  if(wasBad){S={cur:S.cur,d:B.cur?JSON.parse(JSON.stringify(B.cur)):{},ws:""};$("#ws").value=""}
+  WK.sort((a,b)=>b.id-a.id);
+  if(!save()||!putW()||!putH()||!putLog())throw 0;
+ }catch(x){
+  krzBad=wasBad;wkBad=wasBadW;
+  W.splice(0,W.length,...oldW);WK=oldWK;S=oldS;
+  Object.keys(H).forEach(k=>delete H[k]);Object.assign(H,oldH);
+  LOG.length=0;oldL.forEach(y=>LOG.push(y));
+  keys.forEach(k=>{try{oldV[k]===null?localStorage.removeItem(k):localStorage.setItem(k,oldV[k])}catch(y){}});
+  wsel();wl();msg("الاستعادة ماتمتش، ومفيش حاجة اتغيرت عندك.",1);return;
+ }
+ wsel();wl();form();
+ const bd=document.getElementById("badw");if(bd&&!(krzBad||wkBad||hBad))bd.remove();
  msg((wasBad?"اتصلحت البيانات من النسخة. ":"")+"اتضاف "+n+" أسبوع للقايمة. دوس «رجوع للأسبوع ده» على اللي عايزه.")};r.readAsText(f);e.target.value=""};
 const fm=new Intl.DateTimeFormat("ar-EG-u-nu-latn",{day:"numeric",month:"long",year:"numeric",timeZone:"UTC"});
 const dd=i=>{if(!S.ws)return"";const d=new Date(S.ws+"T00:00:00Z");if(isNaN(d))return"";d.setUTCDate(d.getUTCDate()+i);return" - "+fm.format(d)};
@@ -253,6 +339,8 @@ $("#we").onclick=()=>{const p=$("#wed");if(p.firstChild){p.textContent="";return
    if(clash)return msg("في سجل قديم بنفس الاسم الجديد. غيّر الاسم لحاجة تانية ومفيش حاجة اتغيرت.",1);
    const mvM=src=>{const out={};Object.keys(src).forEach(k=>{if(!(k in mv))out[k]=src[k]});Object.keys(mv).forEach(k=>{out[mv[k]]=src[k]});return out};
    S.d=mvM(S.d);WK.forEach(k=>{k.d=mvM(k.d)});
+   if(Object.keys(mv).length){const h2=mvM(H);Object.keys(H).forEach(k=>delete H[k]);Object.assign(H,h2);putH();
+    LOG.forEach(e=>{if(mv[e.name])e.name=mv[e.name]});putLog();}
    setW(R.map(r=>[r.n,r.w]));save();putW();wsel();wl();p.textContent="";msg("اتحفظت قايمة العمال. الأسماء والأجور على جهازك بس.")};
   const bx=document.createElement("div");bx.style.marginTop="16px";
   const tt=document.createElement("div");tt.className="note";tt.textContent="زيادة أجر بتاريخ: الأسبوع اللي قبل تاريخ الزيادة بيتحسب بالأجر القديم، واللي بعده بالجديد. الأسابيع المحفوظة زي ما هي.";
@@ -266,6 +354,9 @@ $("#we").onclick=()=>{const p=$("#wed");if(p.firstChild){p.textContent="";return
    if(lastSel&&names.indexOf(lastSel)>-1)hsel.value=lastSel};
   const listH=()=>{hl.textContent="";const n=hsel.value;const l=(H[n]||[]).slice();
    if(!l.length){const d=document.createElement("div");d.className="note";d.textContent="مفيش زيادات مسجلة. الأجر اللي في القايمة هو الساري.";hl.append(d);return}
+   const lg=LOG.filter(x=>x.name==n).slice(-3);
+   if(lg.length){const t2=document.createElement("div");t2.className="note";t2.textContent="تغييرات أجر مسجلة:";hl.append(t2);
+    lg.forEach(x=>{const d2=document.createElement("div");d2.className="note";d2.textContent="• "+(x.ws||"")+": "+n2(x.from)+" ← "+n2(x.to)+" — "+x.why;hl.append(d2)})}
    l.forEach((e,i)=>{const r=document.createElement("div");r.className="r";const a=document.createElement("span");a.textContent=(e.d||"من الأول")+" — "+n2(e.w);
     const b=document.createElement("button");b.className="s";b.textContent="مسح";b.style.padding="4px 10px";b.style.minHeight="36px";
     b.onclick=()=>{const c2=(H[n]||[]).slice();c2.splice(i,1);if(c2.length)H[n]=c2;else delete H[n];putH();refreshWages();form();draw();msg("اتمسحت الزيادة.")};
@@ -273,6 +364,8 @@ $("#we").onclick=()=>{const p=$("#wed");if(p.firstChild){p.textContent="";return
   hb.onclick=()=>{const n=hsel.value;if(!n)return msg("اختار العامل الأول.",1);
    const dt2=hd.value;if(!/^\d{4}-\d\d-\d\d$/.test(dt2))return msg("اكتب تاريخ سريان الزيادة.",1);
    const w2=+hn.value;if(!(w2>0))return msg("اكتب الأجر الجديد.",1);
+   const ty=hType(n);
+   if(!okRaiseDate(ty,dt2))return msg(ty=="m"?"العامل ده شهري: تاريخ الزيادة لازم يكون أول الشهر (01) بالظبط.":"العامل ده أسبوعي: تاريخ الزيادة لازم يكون يوم سبت بالظبط.",1);
    const l=(H[n]||[]).slice();
    if(l.some(e=>e.d==dt2))return msg("في زيادة مسجلة بنفس التاريخ. امسحها الأول لو عايز تغيّرها.",1);
    if(!l.length)l.push({d:"",w:wOf(n)||w2});

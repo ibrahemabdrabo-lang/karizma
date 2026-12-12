@@ -50,7 +50,7 @@ button.s{background:transparent;color:var(--ac);border:2px solid var(--ac)}
 <input type="file" id="fl" accept=".json,application/json" hidden>
 <div id="msg" class="w"></div><div id="wks"></div></div>
 <div class="card"><button id="run" style="width:100%">تشغيل اختبارات القبول</button><div id="tests"></div>
-<p class="note">اختبارات هـ (الزيادة) وط وظ وع وغ وك وم ول محتاجة المراحل الجاية (سجل الأجور والسحابة والطباعة).</p></div>
+<p class="note">اختبارات ط وظ وع وغ وك وم ول محتاجة المراحل الجاية (السحابة والطباعة).</p></div>
 </main>
 <script>
 window.claude=window.claude||{use:async()=>({save:async({filename,data})=>{const b=data instanceof Blob?data:new Blob([data],{type:"text/plain;charset=utf-8"});const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}})};
@@ -71,14 +71,26 @@ function calc(o){
   if(i<6){if(x.a)ab++;else wk+=mins}
   else if(mins){const f=x.p[0][0]=="08:00"&&x.p[0][1]=="17:00"&&x.p.slice(1).every(q=>!q[0]&&!q[1]);
    fr=f?1.5*dl:mins/60*dl/6;if(!f&&mins==480)fw=1}})}
- const ta=o.adv+(M?0:o.days.reduce((s,x)=>s+(+x.ad||0),0));const base=((M?o.mDays:6)-ab-o.cp-o.cu)*480,diff=wk-o.extra-base;
- const ot=diff>0?diff/60*dl/6:0,ded=diff<0?-diff/60*dl/8:0;
+ const ta=o.adv+(M?0:o.days.reduce((s,x)=>s+(+x.ad||0),0));
+ const base=Math.max(0,((M?o.mDays:6)-ab-o.cp-o.cu)*480),hd=wk-base;
+ const ot=hd>0?hd/60*dl/6:0,ded=(hd<0?-hd/60*dl/8:0)+(+o.extra||0)/60*dl/8;
  const before=o.wage-ab*dl-o.cu*dl+ot-ded+fr,nt=before-ta,netR=Math.round(nt);
  return{dl,wk,ab,ot,ded,fr,fw,before,adv:ta,net:netR,cash:netR+o.gift+o.nadv,cu:o.cu*dl,base}}
-let S={cur:0,d:{}};
-try{S=JSON.parse(localStorage.getItem("krz1"))||S}catch(e){}
-const cur=()=>{const k=W[S.cur][0];return S.d[k]||(S.d[k]=mk(W[S.cur][1]))};
-const save=()=>{try{localStorage.setItem("krz1",JSON.stringify(S))}catch(e){}};
+let S={cur:0,d:{}},krzRaw="",krzBad=false;
+try{krzRaw=localStorage.getItem("krz1")||""}catch(e){krzRaw=""}
+if(krzRaw){try{const p=JSON.parse(krzRaw);if(p&&typeof p=="object"&&!Array.isArray(p)&&p.d&&typeof p.d=="object"&&!Array.isArray(p.d))S=p;else krzBad=true}catch(e){krzBad=true}}
+const H={};let hRaw="",hBad=false;
+try{hRaw=localStorage.getItem("krz1h")||""}catch(e){hRaw=""}
+if(hRaw){try{const p=JSON.parse(hRaw);
+ if(p&&typeof p=="object"&&!Array.isArray(p)){Object.keys(p).forEach(k=>{if(Array.isArray(p[k])){const l=p[k].filter(e=>e&&typeof e=="object"&&typeof e.w=="number"&&isFinite(e.w)&&e.w>=0&&(e.d===undefined||e.d===null||e.d===""||/^\d{4}-\d\d-\d\d$/.test(e.d))).map(e=>({d:e.d||"",w:e.w}));if(l.length)H[k]=l.sort((a,b)=>(a.d||"")<(b.d||"")?-1:1)}})}else hBad=true}catch(e){hBad=true}}
+const putH=()=>{if(hBad)return false;try{localStorage.setItem("krz1h",JSON.stringify(H));return true}catch(e){return false}};
+const wOf=n=>{const i=W.findIndex(w=>w[0]==n);return i<0?0:W[i][1]};
+const wAt=(n,ws)=>{const l=H[n];if(!l||!l.length)return wOf(n);let w=null;
+ for(const e of l){if(!e.d||!ws||e.d<=ws)w=e.w;else break}
+ return w==null?l[0].w:w};
+const refreshWages=()=>{Object.keys(S.d).forEach(k=>{const o=S.d[k];if(o&&typeof o=="object"&&!hasData(o))o.wage=wAt(k,S.ws)})};
+const cur=()=>{if(!W.length)return mk(0);if(!(S.cur>=0&&S.cur<W.length))S.cur=0;const k=W[S.cur][0];return S.d[k]||(S.d[k]=mk(wAt(k,S.ws)))};
+const save=()=>{if(krzBad)return false;try{localStorage.setItem("krz1",JSON.stringify(S));return true}catch(e){return false}};
 const num=(o,f,l)=>`<label>${l}<input type="number" min="0" inputmode="decimal" data-f="${f}" value="${o[f]}"></label>`;
 function form(){const o=cur();let h=`<label>نوع القبض<select data-f="type"><option value="w"${o.type=="w"?" selected":""}>أسبوعي</option><option value="m"${o.type=="m"?" selected":""}>شهري</option></select></label>`;
  h+=num(o,"wage","الأجر "+(o.type=="m"?"الشهري":"الأسبوعي"));
@@ -88,7 +100,9 @@ function form(){const o=cur();let h=`<label>نوع القبض<select data-f="typ
  h+=num(o,"extra","دقايق خصم إضافية")+num(o,"cp","أيام قفلة مدفوعة")+num(o,"cu","أيام قفلة غير مدفوعة")+num(o,"adv","سلف تانية (غير مسجلة في الأيام فوق)")+num(o,"nadv","سلفة جديدة اتصرفت (للفترة الجاية)")+num(o,"gift","هدية أو مكافأة (سطر منفصل)");
  $("#form").innerHTML=h;res()}
 function res(){const o=cur(),r=calc(o),row=(a,b,c)=>`<div class="r${c?" b":""}"><span>${a}</span><span>${b}</span></div>`;
- let h=row("الأجر الساري",n2(o.wage))+row("ساعات الشغل الفعلية",hm(r.wk))+row("أساس الفترة",hm(r.base))+row("أيام الغياب",r.ab+" يوم (خصم "+n2(r.ab*r.dl)+")");
+ let h=row("الأجر الساري",n2(o.wage))+row("ساعات الشغل الفعلية",hm(r.wk));
+ const wnow=S.ws?wAt(W[S.cur][0],S.ws):0;
+ if(S.ws&&Math.abs(o.wage-wnow)>0.001)h+=`<div class="w">أجر العامل من تاريخ ${S.ws} هو ${n2(wnow)}. <button class="s" data-fixw="1">استخدمه في الأسبوع ده</button></div>`;+row("أساس الفترة",hm(r.base))+row("أيام الغياب",r.ab+" يوم (خصم "+n2(r.ab*r.dl)+")");
  if(o.cu)h+=row("قفلة غير مدفوعة (خصم)",n2(r.cu));
  h+=row("الإضافي",n2(r.ot))+row("خصم الساعات",n2(r.ded))+row("شغل الجمعة",n2(r.fr))+row("قبل السلف",n2(r.before),1)+row("إجمالي السلف (مجموع الأيام + سلف تانية)",n2(r.adv))+advd(o)+row("صافي القبض",n2(r.net),1)+row("الهدية",n2(o.gift))+row("سلفة جديدة (تتسجل للفترة الجاية)",n2(o.nadv))+row("إجمالي الكاش اللي يتسلم",n2(r.cash),1);
  if(r.net<0)h+=`<div class="w">السلفة أكبر من المستحق. اسأل المالك هتتسوى إزاي، ومتسجلهاش كأنها اتقفلت.</div>`;
@@ -101,6 +115,7 @@ $("#form").addEventListener("input",e=>{const t=e.target,o=cur();
  else if(t.dataset.a&&t.dataset.d!=null){o.days[t.dataset.d].ad=Math.max(0,+t.value||0)}
  else if(t.dataset.d!=null){o.days[t.dataset.d].p[t.dataset.p][t.dataset.i]=t.value}
  res()});
+$("#res").addEventListener("click",e=>{const b=e.target.closest("button");if(!b||!b.dataset.fixw)return;cur().wage=wAt(W[S.cur][0],S.ws);form()});
 $("#form").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const x=cur().days[b.dataset.d],q=b.dataset.q;
  if(q=="p"){x.p.push(["",""]);return form()}
  x.a=0;x.p=[["",""],["",""]];
@@ -110,13 +125,34 @@ function wk(w,l,x){const o=Object.assign(mk(w),x);l.forEach((e,i)=>{if(e=="a")o.
 const tA=x=>wk(1700,[D("09:30","17:00"),D("09:15","16:45"),D("09:10","17:00"),D("08:15","17:00"),D("08:10","17:00"),D("08:00","17:00")],Object.assign({extra:325,adv:1000},x));
 const mo=h=>Object.assign(mk(6000),{type:"m",mDays:26,abs:1,mHours:h});
 const TS=[["أ عامل 3",tA(),{before:1345.8333,net:346}],["ب غياب + 42 ساعة",wk(1500,["a",FD,FD,FD,FD,D("08:00","19:00")]),{before:1333.3333}],["ب غياب + 38 ساعة",wk(1500,["a",FD,FD,FD,FD,D("08:00","15:00")]),{before:1187.5}],["ج جمعة كاملة",wk(1500,six.concat([FD])),{net:1875}],["ج جمعة 8 لـ 12",wk(1500,six.concat([D("08:00","12:00")])),{net:1667}],["د سلفة جديدة 200",tA({nadv:200}),{net:346,cash:546}],["و هدية عيد",wk(1500,six,{adv:500,gift:200}),{before:1500,net:1000,cash:1200}],["ز شهري 210 ساعة",mo(210),{before:6133.3333}],["ز شهري 198 ساعة",mo(198),{before:5750}],["ح قفلة العيد",wk(1500,[],{cp:3,cu:3}),{before:750}]];
-$("#run").onclick=()=>{let ok=0;$("#tests").innerHTML=TS.map(t=>{const r=calc(t[1]),g=Object.keys(t[2]).every(k=>Math.abs(r[k]-t[2][k])<0.001);ok+=g;
- return`<div class="tr ${g?"ok":"bad"}">${g?"✓":"✗"} ${t[0]}: قبل السلف ${n2(r.before)} | صافي ${r.net} | كاش ${r.cash}</div>`}).join("")+`<div class="tr"><b>${ok} من ${TS.length} نجحوا</b></div>`};
-let WK=[],last="",armed="";
+const TE=()=>{const nm="__t_raise",keep=H[nm],D1=[["08:00","17:00"],["",""]],D0=[["",""],["",""]];
+ const six=[D1,D1,D1,D1,D1,D1,D0].map(d=>({a:0,p:d.map(q=>q.slice())}));
+ H[nm]=[{d:"",w:1000},{d:"2026-12-06",w:1200}];
+ const wOld=wAt(nm,"2026-11-29"),wNew=wAt(nm,"2026-12-06"),wCur=wAt(nm,"");
+ const rOld=calc(Object.assign(mk(wOld),{days:six})),rNew=calc(Object.assign(mk(wNew),{days:six}));
+ if(keep===undefined)delete H[nm];else H[nm]=keep;
+ const ok=Math.abs(wOld-1000)<0.001&&Math.abs(wNew-1200)<0.001&&Math.abs(wCur-1200)<0.001&&Math.abs(rOld.before-1000)<0.001&&Math.abs(rNew.before-1200)<0.001;
+ return{ok,text:"أجر قبل الزيادة "+n2(wOld)+" | من تاريخها "+n2(wNew)+" | الأسبوع القديم اتحسب "+n2(rOld.before)+" | الأسبوع الجديد اتحسب "+n2(rNew.before)}};
+$("#run").onclick=()=>{let ok=0;const e=TE();ok+=e.ok?1:0;$("#tests").innerHTML=TS.map(t=>{const r=calc(t[1]),g=Object.keys(t[2]).every(k=>Math.abs(r[k]-t[2][k])<0.001);ok+=g;
+ return`<div class="tr ${g?"ok":"bad"}">${g?"✓":"✗"} ${t[0]}: قبل السلف ${n2(r.before)} | صافي ${r.net} | كاش ${r.cash}</div>`}).join("")+`<div class="tr ${e.ok?"ok":"bad"}">${e.ok?"✓":"✗"} هـ الزيادة: ${e.text}</div>`+`<div class="tr"><b>${ok} من ${TS.length+1} نجحوا</b></div>`};
+let WK=[],last="",armed="",wkRaw="",wkBad=false;
 const msg=(t,b)=>{const m=$("#msg");m.textContent=t;m.className=b?"w bad":"w"};
-try{WK=JSON.parse(localStorage.getItem("krz1w"))||[]}catch(e){}
-const putW=()=>{try{const v=JSON.stringify(WK);localStorage.setItem("krz1w",v);return localStorage.getItem("krz1w")===v}catch(e){return false}};
-const snap=()=>{const r={};W.forEach(w=>{const o=S.d[w[0]];if(o&&JSON.stringify(o)!==JSON.stringify(mk(w[1])))r[w[0]]=o});return r};
+try{wkRaw=localStorage.getItem("krz1w")||""}catch(e){wkRaw=""}
+if(wkRaw){try{const p=JSON.parse(wkRaw);if(Array.isArray(p))WK=p;else wkBad=true}catch(e){wkBad=true}}
+const putW=()=>{if(wkBad)return false;try{const v=JSON.stringify(WK);localStorage.setItem("krz1w",v);return localStorage.getItem("krz1w")===v}catch(e){return false}};
+const warnBad=()=>{if(!(krzBad||wkBad||hBad)||document.getElementById("badw"))return;const m=document.createElement("div");m.id="badw";m.className="w bad";
+ const t=document.createElement("div");t.style.fontWeight="700";
+ t.textContent=(krzBad?"البيانات المحفوظة على الجهاز فيها خلل ومقدرناش نقراها (krz1). ":"")+(wkBad?"قايمة الأسابيع المحفوظة فيها خلل ومقدرناش نقراها (krz1w). ":"")+(hBad?"سجل الزيادات فيه خلل ومقدرناش نقراه (krz1h). ":"")+"مش هنكتب فوقها ولا هنمسحها، وأي تعديل تعمله دلوقتي مش هيتحفظ لحد ما نصلحها أو تسترجع نسخة سليمة.";
+ const b=document.createElement("button");b.className="s";b.textContent="تنزيل البيانات الخام";b.style.marginTop="8px";
+ b.onclick=()=>{const raw=krzBad?krzRaw:(wkBad?wkRaw:hRaw);const nm=(krzBad?"krz1-raw-":(wkBad?"krz1w-raw-":"krz1h-raw-"))+Date.now()+".json";
+  Promise.resolve(window.claude?window.claude.use("downloads"):null).then(d=>{if(!d)throw 0;return d.save({filename:nm,data:raw})}).then(()=>{msg("نزلت نسخة خام من البيانات. خليها ملف عندك.")}).catch(()=>{msg("التنزيل ماتمش هنا. افتح الصفحة من المتصفح وجرب تاني.",1)})};
+ m.append(t,b);const host=$("#msg").parentNode;if(host)host.insertBefore(m,$("#msg"))};
+const hasData=o=>{if(!o||typeof o!="object")return false;
+ if(+o.extra||+o.adv||+o.nadv||+o.gift||+o.cp||+o.cu)return true;
+ if(o.type=="m")return !!(+o.mHours||+o.mFF||+o.mFH||+o.abs||(+o.mDays&&+o.mDays!=26));
+ return !!(Array.isArray(o.days)&&o.days.some(x=>x&&(x.a||(Array.isArray(x.p)&&x.p.some(q=>q&&(q[0]||q[1]))))))};
+const snap=()=>{const r={};W.forEach(w=>{const o=S.d[w[0]];if(hasData(o))r[w[0]]=o});
+ Object.keys(S.d).forEach(k=>{if(!W.some(w=>w[0]==k)&&hasData(S.d[k]))r[k]=S.d[k]});return r};
 const dirty=()=>{const s=snap();return Object.keys(s).length>0&&JSON.stringify(s)!==last};
 function wl(){const c=$("#wks");c.textContent="";WK.forEach(w=>{const r=document.createElement("div");r.className="tr";const b=document.createElement("b");b.textContent=w.label;const s=document.createElement("span");s.textContent=" ("+Object.keys(w.d).length+" عامل)";const x=document.createElement("button");x.className="s";x.textContent="رجوع للأسبوع ده";x.onclick=()=>back(w);r.append(b,s,x);c.append(r)})}
 function back(w){if(dirty()&&armed!=w.id){armed=w.id;return msg("الأسبوع الحالي فيه بيانات ماتحفظتش وهتتغطى. احفظه الأول، أو دوس «رجوع» تاني على نفس الأسبوع لو متأكد.",1)}
@@ -130,15 +166,50 @@ $("#nw").onclick=()=>{if(dirty()&&armed!="n"){armed="n";return msg("الأسبو
 $("#bk").onclick=async()=>{try{const d=window.claude&&await window.claude.use("downloads");if(!d)return msg("التنزيل مش متاح هنا. افتح الصفحة من المتصفح (Chrome أو Safari) وجرب تاني.",1);
  await d.save({filename:"karizma-backup-"+new Date().toISOString().slice(0,10)+".json",data:JSON.stringify({v:1,current:snap(),weeks:WK,workers:W})});msg("النسخة نزلت على الموبايل. خليها عندك بس ومتبعتهاش لحد.")}catch(e){msg(e&&e.code=="declined"?"إنت رفضت التنزيل.":"التنزيل ماتمش ("+(e&&e.code||"خطأ")+").",1)}};
 $("#rs").onclick=()=>$("#fl").click();
-$("#fl").onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const j=JSON.parse(r.result);if(!j||j.v!=1)throw 0;let n=0;if(setW(j.workers))wsel();
- (j.weeks||[]).forEach(w=>{if(w&&w.id&&w.d&&!WK.some(x=>x.id==w.id)){WK.push({id:w.id,label:String(w.label||""),d:w.d,ws:/^\d{4}-\d\d-\d\d$/.test(w.ws)?w.ws:""});n++}});
- if(j.current&&Object.keys(j.current).length&&!WK.some(x=>JSON.stringify(x.d)==JSON.stringify(j.current))){WK.push({id:Date.now(),label:"من النسخة: الأسبوع الشغّال",d:j.current});n++}
- WK.sort((a,b)=>b.id-a.id);putW();wl();msg("اتضاف "+n+" أسبوع للقايمة. دوس «رجوع للأسبوع ده» على اللي عايزه.")}catch(x){msg("الملف ده مش نسخة من البرنامج.",1)}};r.readAsText(f);e.target.value=""};
+const isNum=v=>typeof v=="number"&&isFinite(v)&&v>=0;
+const isTime=v=>typeof v=="string"&&(!v||/^([01]\d|2[0-3]):[0-5]\d$/.test(v));
+const RNUM=["wage","extra","adv","nadv","gift","cp","cu","mDays","abs","mHours","mFF","mFH"];
+const okDay=x=>!!x&&typeof x=="object"&&!Array.isArray(x)&&Array.isArray(x.p)&&x.p.length>0&&x.p.every(q=>Array.isArray(q)&&q.length==2&&isTime(q[0])&&isTime(q[1]))&&(x.a===undefined||x.a===0||x.a===1||x.a===false||x.a===true)&&(x.ad===undefined||isNum(x.ad));
+const okRec=o=>{if(!o||typeof o!="object"||Array.isArray(o))return false;if(o.type!="w"&&o.type!="m")return false;if(!isNum(o.wage))return false;
+ for(const k of RNUM)if(o[k]!==undefined&&!isNum(o[k]))return false;
+ if(o.days!==undefined){if(!Array.isArray(o.days)||o.days.length!=7||!o.days.every(okDay))return false}else if(o.type=="w")return false;
+ return true};
+const okMap=d=>{if(!d||typeof d!="object"||Array.isArray(d))return false;
+ return Object.keys(d).every(k=>k!="__proto__"&&k!="constructor"&&k!="prototype"&&!!k.trim()&&okRec(d[k]))};
+const fx=o=>{const n=Object.assign(mk(isNum(o.wage)?o.wage:0),o);if(!Array.isArray(n.days)||n.days.length!=7)n.days=mk(n.wage).days;return n};
+const fxMap=d=>{const r={};Object.keys(d).forEach(k=>{r[k]=fx(d[k])});return r};
+const bk=t=>{let j;try{j=JSON.parse(t)}catch(e){return null}
+ if(!j||typeof j!="object"||Array.isArray(j)||j.v!==1)return null;
+ if(!Array.isArray(j.workers)||!j.workers.length)return null;
+ if(!j.workers.every(w=>Array.isArray(w)&&w.length>=2&&typeof w[0]=="string"&&!!w[0].trim()&&isNum(w[1])))return null;
+ const nm=j.workers.map(w=>w[0].trim());if(new Set(nm).size!=nm.length)return null;
+ const weeks=[];
+ if(j.weeks!==undefined){if(!Array.isArray(j.weeks))return null;
+  for(const w of j.weeks){if(!w||typeof w!="object"||Array.isArray(w)||!w.id||(typeof w.id!="number"&&typeof w.id!="string")||!okMap(w.d))return null;
+   if(w.ws!==undefined&&w.ws!==null&&typeof w.ws!="string")return null;
+   weeks.push({id:typeof w.id=="number"?w.id:(+w.id||Date.now()),label:typeof w.label=="string"?w.label:"",d:fxMap(w.d),ws:typeof w.ws=="string"?w.ws:""})}}
+ let cu2=null;
+ if(j.current!==undefined&&j.current!==null){if(!okMap(j.current))return null;if(Object.keys(j.current).length)cu2=fxMap(j.current)}
+ if(!weeks.length&&!cu2)return null;
+ try{weeks.forEach(w=>Object.keys(w.d).forEach(k=>calc(w.d[k])));if(cu2)Object.keys(cu2).forEach(k=>calc(cu2[k]))}catch(e){return null}
+ return{workers:j.workers.map(w=>[w[0].trim(),w[1]]),weeks,cur:cu2}};
+$("#fl").onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const B=bk(r.result);
+ if(!B){msg("الملف ده مش نسخة سليمة من البرنامج، أو فيه بيانات ناقصة. مفيش حاجة اتغيرت عندك.",1);return}
+ const wasBad=krzBad,wasBadW=wkBad;
+ if(wasBad){try{localStorage.setItem("krz1_broken_"+Date.now(),krzRaw)}catch(x){};krzBad=false}
+ if(wasBadW){try{localStorage.setItem("krz1w_broken_"+Date.now(),wkRaw)}catch(x){};wkBad=false}
+ let n=0;setW(B.workers);wsel();
+ B.weeks.forEach(w=>{if(!WK.some(x=>x.id==w.id)){WK.push({id:w.id,label:String(w.label||""),d:w.d,ws:/^\d{4}-\d\d-\d\d$/.test(w.ws)?w.ws:""});n++}});
+ if(B.cur&&!WK.some(x=>JSON.stringify(x.d)==JSON.stringify(B.cur))){WK.push({id:Date.now(),label:"من النسخة: الأسبوع الشغّال",d:B.cur});n++}
+ if(wasBad){S={cur:S.cur,d:B.cur?JSON.parse(JSON.stringify(B.cur)):{},ws:""};$("#ws").value="";save();form()}
+ WK.sort((a,b)=>b.id-a.id);putW();wl();
+ const bd=document.getElementById("badw");if(bd&&!(krzBad||wkBad))bd.remove();
+ msg((wasBad?"اتصلحت البيانات من النسخة. ":"")+"اتضاف "+n+" أسبوع للقايمة. دوس «رجوع للأسبوع ده» على اللي عايزه.")};r.readAsText(f);e.target.value=""};
 const fm=new Intl.DateTimeFormat("ar-EG-u-nu-latn",{day:"numeric",month:"long",year:"numeric",timeZone:"UTC"});
 const dd=i=>{if(!S.ws)return"";const d=new Date(S.ws+"T00:00:00Z");if(isNaN(d))return"";d.setUTCDate(d.getUTCDate()+i);return" - "+fm.format(d)};
 const nx=s=>{if(!s)return"";const d=new Date(s+"T00:00:00Z");if(isNaN(d))return"";d.setUTCDate(d.getUTCDate()+7);return d.toISOString().slice(0,10)};
 $("#ws").value=S.ws||"";
-$("#ws").onchange=e=>{S.ws=e.target.value;save();form();const d=new Date(S.ws+"T00:00:00Z");if(S.ws&&d.getUTCDay()!=6)msg("التاريخ ده مش يوم سبت. الأسبوع بيبدأ من السبت، تأكد منه.",1);else msg("")};
+$("#ws").onchange=e=>{S.ws=e.target.value;refreshWages();save();form();const d=new Date(S.ws+"T00:00:00Z");if(S.ws&&d.getUTCDay()!=6)msg("التاريخ ده مش يوم سبت. الأسبوع بيبدأ من السبت، تأكد منه.",1);else msg("")};
 const dt=i=>{if(!S.ws)return"";const d=new Date(S.ws+"T00:00:00Z");if(isNaN(d))return"";d.setUTCDate(d.getUTCDate()+i);return fm.format(d)};
 const per=()=>S.ws?dt(0)+" إلى "+dt(6):"";
 const r2=x=>Math.round(x*100)/100;
@@ -172,17 +243,49 @@ const advd=o=>{if(o.type!="w")return"";const l=o.days.map((x,i)=>x.ad>0?DN[i]+" 
 function setW(L){if(!Array.isArray(L)||!L.length||!L.every(w=>Array.isArray(w)&&typeof w[0]=="string"&&w[0].trim()&&+w[1]>=0))return false;W.splice(0,W.length,...L.map(w=>[w[0].trim(),+w[1]]));try{localStorage.setItem("krz1l",JSON.stringify(W))}catch(e){}return true}
 function wsel(){const q=$("#who");q.textContent="";W.forEach((w,i)=>{const o=document.createElement("option");o.value=i;o.textContent=w[0];q.append(o)});if(S.cur>=W.length)S.cur=0;q.value=S.cur;form()}
 $("#we").onclick=()=>{const p=$("#wed");if(p.firstChild){p.textContent="";return}
- const R=W.map(w=>({o:w[0],n:w[0],w:w[1]}));
+ const R=W.map(w=>({o:w[0],n:w[0],w:w[1]}));let lastSel="";
  const draw=()=>{p.textContent="";R.forEach(r=>{const d=document.createElement("div");d.className="t";const a=document.createElement("input");a.value=r.n;a.placeholder="الاسم";a.oninput=()=>r.n=a.value;const b=document.createElement("input");b.type="number";b.value=r.w;b.inputMode="decimal";b.placeholder="الأجر";b.oninput=()=>r.w=+b.value||0;d.append(a,b);p.append(d)});
   const ad=document.createElement("button");ad.className="s";ad.textContent="+ عامل";ad.onclick=()=>{R.push({o:"",n:"",w:0});draw()};
   const sv=document.createElement("button");sv.textContent="حفظ القايمة";sv.onclick=()=>{const ns=R.map(r=>r.n.trim());if(ns.some(x=>!x)||new Set(ns).size!=ns.length)return msg("الأسماء لازم تكون مكتوبة ومتكررة مفيش.",1);
-   R.forEach(r=>{const n=r.n.trim();if(r.o&&r.o!=n){if(S.d[r.o]){S.d[n]=S.d[r.o];delete S.d[r.o]}WK.forEach(k=>{if(k.d[r.o]){k.d[n]=k.d[r.o];delete k.d[r.o]}})}});
+   const mv={};R.forEach(r=>{const n=r.n.trim();if(r.o&&r.o!=n&&S.d[r.o]!==undefined)mv[r.o]=n});
+   const taken={};Object.keys(mv).forEach(k=>taken[mv[k]]=1);
+   const clash=Object.keys(S.d).some(k=>taken[k]&&!(k in mv)&&hasData(S.d[k]));
+   if(clash)return msg("في سجل قديم بنفس الاسم الجديد. غيّر الاسم لحاجة تانية ومفيش حاجة اتغيرت.",1);
+   const mvM=src=>{const out={};Object.keys(src).forEach(k=>{if(!(k in mv))out[k]=src[k]});Object.keys(mv).forEach(k=>{out[mv[k]]=src[k]});return out};
+   S.d=mvM(S.d);WK.forEach(k=>{k.d=mvM(k.d)});
    setW(R.map(r=>[r.n,r.w]));save();putW();wsel();wl();p.textContent="";msg("اتحفظت قايمة العمال. الأسماء والأجور على جهازك بس.")};
-  p.append(ad,sv)};draw()};
+  const bx=document.createElement("div");bx.style.marginTop="16px";
+  const tt=document.createElement("div");tt.className="note";tt.textContent="زيادة أجر بتاريخ: الأسبوع اللي قبل تاريخ الزيادة بيتحسب بالأجر القديم، واللي بعده بالجديد. الأسابيع المحفوظة زي ما هي.";
+  const l1=document.createElement("label");l1.textContent="العامل";const hsel=document.createElement("select");l1.append(hsel);
+  const l2=document.createElement("label");l2.textContent="تاريخ سريان الزيادة";const hd=document.createElement("input");hd.type="date";l2.append(hd);
+  const l3=document.createElement("label");l3.textContent="الأجر الجديد";const hn=document.createElement("input");hn.type="number";hn.min="0";hn.inputMode="decimal";l3.append(hn);
+  const hb=document.createElement("button");hb.className="s";hb.textContent="أضف الزيادة";const hl=document.createElement("div");
+  const fill=()=>{hsel.textContent="";const names=R.map(r=>r.n.trim()).filter(Boolean);
+   if(!names.length){const o=document.createElement("option");o.value="";o.textContent="(اكتب اسم العامل الأول)";hsel.append(o);return}
+   names.forEach(n=>{const o=document.createElement("option");o.value=n;o.textContent=n;hsel.append(o)});
+   if(lastSel&&names.indexOf(lastSel)>-1)hsel.value=lastSel};
+  const listH=()=>{hl.textContent="";const n=hsel.value;const l=(H[n]||[]).slice();
+   if(!l.length){const d=document.createElement("div");d.className="note";d.textContent="مفيش زيادات مسجلة. الأجر اللي في القايمة هو الساري.";hl.append(d);return}
+   l.forEach((e,i)=>{const r=document.createElement("div");r.className="r";const a=document.createElement("span");a.textContent=(e.d||"من الأول")+" — "+n2(e.w);
+    const b=document.createElement("button");b.className="s";b.textContent="مسح";b.style.padding="4px 10px";b.style.minHeight="36px";
+    b.onclick=()=>{const c2=(H[n]||[]).slice();c2.splice(i,1);if(c2.length)H[n]=c2;else delete H[n];putH();refreshWages();form();draw();msg("اتمسحت الزيادة.")};
+    r.append(a,b);hl.append(r)})};
+  hb.onclick=()=>{const n=hsel.value;if(!n)return msg("اختار العامل الأول.",1);
+   const dt2=hd.value;if(!/^\d{4}-\d\d-\d\d$/.test(dt2))return msg("اكتب تاريخ سريان الزيادة.",1);
+   const w2=+hn.value;if(!(w2>0))return msg("اكتب الأجر الجديد.",1);
+   const l=(H[n]||[]).slice();
+   if(l.some(e=>e.d==dt2))return msg("في زيادة مسجلة بنفس التاريخ. امسحها الأول لو عايز تغيّرها.",1);
+   if(!l.length)l.push({d:"",w:wOf(n)||w2});
+   l.push({d:dt2,w:w2});l.sort((a,b)=>(a.d||"")<(b.d||"")?-1:1);H[n]=l;putH();
+   const i=W.findIndex(x=>x[0]==n);if(i>-1){W[i][1]=w2;try{localStorage.setItem("krz1l",JSON.stringify(W))}catch(e){}}
+   const rr=R.find(r=>r.n.trim()==n);if(rr)rr.w=w2;
+   lastSel=n;refreshWages();form();draw();msg("اتسجلت زيادة "+n2(w2)+" من "+dt2+".")};
+  bx.append(tt,l1,l2,l3,hb,hl);p.append(ad,sv,bx);fill();listH();hsel.onchange=listH};draw()};
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 
 wl();
 form();
+warnBad();
 </script>
 </body>
 </html>

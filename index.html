@@ -46,8 +46,8 @@ button.s{background:transparent;color:var(--ac);border:2px solid var(--ac)}
 <div class="card"><b>الأسابيع المحفوظة</b>
 <label>اسم الأسبوع<input id="wl" type="text" placeholder="مثلًا: أسبوع 26 نوفمبر"></label>
 <div class="q"><button id="sv">حفظ الأسبوع</button><button class="s" id="nw">أسبوع جديد</button></div>
-<div class="q"><button class="s" id="bk">نسخة على الموبايل</button><button class="s" id="rs">استرجاع من نسخة</button></div>
-<input type="file" id="fl" accept=".json,application/json" hidden>
+<div class="q"><button class="s" id="bk">نسخة على الموبايل</button><button class="s" id="bk2">مشاركة النسخة (Drive / Gmail / واتساب)</button><button class="s" id="rs">استرجاع من نسخة</button></div>
+<input type="file" id="fl" accept=".json,.txt,application/json,text/plain" hidden>
 <div id="msg" class="w"></div><div id="wks"></div></div>
 <div class="card"><button id="run" style="width:100%">تشغيل اختبارات القبول</button><div id="tests"></div>
 <p class="note">اختبارات ط وظ وع وغ وك وم ول محتاجة المراحل الجاية (السحابة والطباعة).</p></div>
@@ -211,6 +211,9 @@ $("#nw").onclick=()=>{if(dirty()&&armed!="n"){armed="n";return msg("الأسبو
  armed="";S.d={};S.ws=nx(S.ws);$("#ws").value=S.ws;last="";save();wsel();msg("بدأنا أسبوع فاضي. الأسابيع المحفوظة زي ما هي.");scrollTo(0,0)};
 $("#bk").onclick=async()=>{try{const d=window.claude&&await window.claude.use("downloads");if(!d)return msg("التنزيل مش متاح هنا. افتح الصفحة من المتصفح (Chrome أو Safari) وجرب تاني.",1);
  await d.save({filename:"karizma-backup-"+new Date().toISOString().slice(0,10)+".json",data:JSON.stringify({v:1,current:snap(),weeks:WK,workers:W,wages:H,log:LOG})});msg("النسخة نزلت على الموبايل. خليها عندك بس ومتبعتهاش لحد.")}catch(e){msg(e&&e.code=="declined"?"إنت رفضت التنزيل.":"التنزيل ماتمش ("+(e&&e.code||"خطأ")+").",1)}};
+$("#bk2").onclick=async()=>{try{const f=new File([JSON.stringify({v:1,current:snap(),weeks:WK,workers:W,wages:H,log:LOG})],"karizma-backup-"+new Date().toISOString().slice(0,10)+".txt",{type:"text/plain"});
+ if(!(navigator.canShare&&navigator.canShare({files:[f]})))return msg("المتصفح ده مش بيدعم المشاركة المباشرة. استخدم «نسخة على الموبايل» وشاركها من تطبيق الملفات.",1);
+ await navigator.share({files:[f],title:"نسخة كاريزما الاحتياطية"});msg("اتفتحت المشاركة. اتأكد إن الملف وصل للمكان اللي اخترته (Drive أو Gmail بحسابك إنت).")}catch(e){if(e&&e.name=="AbortError")return;msg("المشاركة ماتمتش ("+(e&&e.name||"خطأ")+"). استخدم «نسخة على الموبايل».",1)}};
 $("#rs").onclick=()=>$("#fl").click();
 const isNum=v=>typeof v=="number"&&isFinite(v)&&v>=0;
 const isTime=v=>typeof v=="string"&&(!v||/^([01]\d|2[0-3]):[0-5]\d$/.test(v));
